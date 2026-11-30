@@ -23,7 +23,35 @@ internal static class TestDatabaseInitializer
         using var context = new KaskoContext(options);
         context.Database.Migrate();
 
+        EnsureSystemRoles(context);
         DisableQuoteAutoApproval(context);
+    }
+
+    // Migration'lar rol tohumlamadığı için boş veritabanında (CI) testler
+    // sıraya bağlı kalmasın diye sistem rolleri burada garanti edilir.
+    private static void EnsureSystemRoles(KaskoContext context)
+    {
+        foreach (var name in new[] { "Admin", "Manager", "Customer" })
+        {
+            var role = context.Roles.FirstOrDefault(x => x.Name == name);
+
+            if (role == null)
+            {
+                context.Roles.Add(new Role
+                {
+                    Id = Guid.NewGuid(),
+                    Name = name,
+                    IsDeleted = false,
+                    CreatedDate = DateTime.UtcNow
+                });
+            }
+            else if (role.IsDeleted)
+            {
+                role.IsDeleted = false;
+            }
+        }
+
+        context.SaveChanges();
     }
 
     private static void DisableQuoteAutoApproval(KaskoContext context)
